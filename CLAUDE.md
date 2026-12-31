@@ -254,6 +254,11 @@ gäller om en andra ändå behövs står i `apps/ci-runner/README.md`.
 **Aldrig mot ett publikt repo.** En self-hosted runner på en produktionsvärd förutsätter att
 fork-PR:er inte kan trigga körningar. `esnil/bus-analyzer` är privat — det är förutsättningen.
 
+**Den fyller disken om den inte städas.** Skrivlagret växte till 38 GB på 14 h (2026-11-06) och
+låg på 33 GB 2026-12-31. `rensa.sh` (cron på VPS:en, varje natt) återskapar lediga runners.
+**Mät disk med `df`, aldrig `docker ps -s`, `docker system df` eller `docker diff`:** de går igenom
+hela lagret inne i dockerd, som dog av det 2026-11-06 och tog alla sajter med sig.
+
 Deploy och hälsokoll:
 
 ```bash

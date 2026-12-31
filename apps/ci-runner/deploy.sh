@@ -95,8 +95,12 @@ $SSH "chmod 600 '$REMOTE_DIR/.env'"
 # så en ändrad rad här slår igenom vid nästa deploy. Push-URL:erna (monitor.env) lämnas orörda:
 # de finns bara på servern.
 scp -q "${SSH_OPTS[@]}" "$SCRIPT_DIR/check.sh" "${VPS_USER}@${VPS_HOST}:$REMOTE_DIR/check.sh"
-$SSH "chmod 755 '$REMOTE_DIR/check.sh' && { crontab -l 2>/dev/null | grep -v 'ci-runner/check.sh'; \
-      echo '*/5 * * * * $REMOTE_DIR/check.sh --push > $REMOTE_DIR/check.last 2>&1'; } | crontab -"
+# Städningen (rensa.sh): skrivlagren växer per jobb tills containern återskapas. Servern går i UTC.
+scp -q "${SSH_OPTS[@]}" "$SCRIPT_DIR/rensa.sh" "${VPS_USER}@${VPS_HOST}:$REMOTE_DIR/rensa.sh"
+$SSH "chmod 755 '$REMOTE_DIR/check.sh' '$REMOTE_DIR/rensa.sh' && \
+      { crontab -l 2>/dev/null | grep -vE 'ci-runner/(check|rensa)\.sh'; \
+        echo '*/5 * * * * $REMOTE_DIR/check.sh --push > $REMOTE_DIR/check.last 2>&1'; \
+        echo '40 2 * * * $REMOTE_DIR/rensa.sh > $REMOTE_DIR/rensa.last 2>&1'; } | crontab -"
 
 # --- Bygg på VPS:en -------------------------------------------------------------------------
 if [ "$BUILD" = "1" ]; then

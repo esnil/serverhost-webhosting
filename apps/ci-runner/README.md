@@ -27,8 +27,9 @@ finns inte här. Det här repot äger värdens halva: taggar, resurstak, nätver
 
 ## Hur den fungerar
 
-Runnern registreras **efemärt** (`--ephemeral`): containern tar **ett** jobb i en ren workspace,
-avslutas, och `restart: unless-stopped` startar en färsk. Paketcachar (uv, pnpm, cargo,
+Runnern registreras **efemärt** (`--ephemeral`): containern tar **ett** jobb, avslutas, och
+`restart: unless-stopped` startar om den. Det är **samma** container: filsystemet töms inte mellan
+jobben, så `_work` och `/tmp` växer (se § Disken). Paketcachar (uv, pnpm, cargo,
 Playwright, actions tool cache) ligger i namngivna volymer och överlever, så "ren workspace"
 kostar sekunder och inte minuter.
 
@@ -171,6 +172,27 @@ UPTIME_PUSH_VERSION=https://uptime.vps.encab.se/api/push/<token>
 
 `deploy.sh` kopierar `check.sh` och skriver om crontab-raden idempotent (`crontab -l` som
 `deploy`). Senaste körningens utskrift finns i `/opt/hosting/apps/ci-runner/check.last`.
+
+### Disken
+
+Containrarnas skrivlager växer för varje jobb: `/tmp` (pytest-kataloger, Chromium) och `_work`.
+Mätt: 38 GB efter 14 h (2026-11-06) och 33 GB efter tio dagars jobb (2026-12-31).
+
+- **Rutin:** `rensa.sh` körs av cron på VPS:en 02:40 UTC och återskapar de runners som är lediga.
+  Paketcacharna ligger i volymer och blir kvar. Utskrift: `/opt/hosting/apps/ci-runner/rensa.last`.
+- **Larm:** `check.sh` larmar när disken är 80 % full.
+- **För hand:** `ssh deploy@217.154.83.127 /opt/hosting/apps/ci-runner/rensa.sh` (`--torrkor` visar bara).
+- **Mät med `df`, aldrig `docker ps -s`, `docker system df` eller `docker diff`.** De går igenom hela
+  lagret inne i dockerd. 2026-11-06 dog dockerd mitt i ett `docker diff` och tog alla sajter med sig.
+- **Grundfelet** sitter i bus-analyzers `docker/runner/entrypoint.sh`, som inte tömmer `/tmp` och
+  `_work` före registreringen. Rättas det där behövs rutinen bara som skyddsnät.
+
+#### Stillestånd från 2026-11-19
+
+Sista jobbet på båda runnerna kördes 2026-11-19. Vid kontroll 2026-12-31 svarade GitHub 401 på
+`GH_PAT`, och containrarna hade startat om drygt 60 000 gånger var. Inget larm gick: `check.sh` och
+dess crontab-rad fanns i repot sedan 2026-11-10 men hade aldrig lagts ut på servern. **En ändring
+här gäller först när `deploy.sh` har körts.** Kontrollera med `crontab -l` på VPS:en.
 
 ### Runnerversionen
 
