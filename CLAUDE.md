@@ -117,6 +117,12 @@ Om detta missas och `compose.yaml` på servern är inaktuell kan appen starta me
 
 **OBS:** `docker restart traefik` är obligatoriskt efter varje app-deploy. `docker compose up -d` återskapar containern med ny intern IP — Traefik håller kvar TCP-connections till gamla IP:n och hänger utan timeout. Traefik-omstarten rensar connection pool och förhindrar att sidan ser ut att vara nere direkt efter deploy.
 
+**Larm vid Traefik-omstart:** omstarten bryter alla sajter på VPS:en i några sekunder. Uptime Kuma-monitorn
+`hello.vps.encab.se` hade 0 omförsök och larmade 2027-01-02 kl. 03:11 (`read ECONNRESET`), en sekund efter att
+en driftsättning av Liftkompis stoppat Traefik. Den har sedan dess **1 omförsök, 60 s intervall**, så ett
+verkligt avbrott larmar ungefär en minut senare. Ge nya HTTP-monitorer samma inställning ("Retries" i Kuma).
+Inställningen ligger i Kumas databas, inte i repot: sätt den igen om volymen `uptime-kuma-data` byggs om.
+
 **Traefik idleConnTimeout:** Konfigurerad till `3s` i `traefik.yaml` (`serversTransport.forwardingTimeouts.idleConnTimeout`). Backends som Node.js/uptime-kuma stänger idle keep-alive-connections efter ~5s. Traefiks default är 90s → stale connections → 504/hang för externa requests trots att backend mår bra. Symtom: TLS-handshake lyckas, 0 bytes tar emot, direkttester mot backend funkar. Fix: `docker restart traefik`.
 
 ## Nyckelprinciper
